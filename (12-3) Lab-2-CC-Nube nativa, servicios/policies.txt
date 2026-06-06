@@ -1,0 +1,12 @@
+create policy "public_read_users_measurements"
+on public.users_measurements
+for select
+to anon
+using (true);
+
+
+create policy "public_insert_users_measurements"
+on public.users_measurements
+for insert
+to anon
+with check (true);
