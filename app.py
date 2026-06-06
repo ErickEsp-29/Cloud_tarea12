@@ -1,6 +1,4 @@
 import os
-import json
-import math
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -59,48 +57,61 @@ def fetch_measurements(limit: int = 100) -> list:
 
 st.set_page_config(page_title="Cloud Lab - Supabase Analytics", layout="wide")
 
-st.title("📊 Dashboard de mediciones con Supabase")
-st.caption("Aplicación pública para registrar datos, autenticarse y visualizar métricas actualizadas automáticamente.")
-
 if "session" not in st.session_state:
     st.session_state.session = None
 if "last_refresh" not in st.session_state:
     st.session_state.last_refresh = None
 
-# Authentication section
-st.sidebar.header("Autenticación")
-mode = st.sidebar.radio("Modo", ["Iniciar sesión", "Registrarse"], horizontal=True)
-email = st.sidebar.text_input("Correo", placeholder="alumno@ejemplo.com")
-password = st.sidebar.text_input("Contraseña", type="password")
 
-if mode == "Registrarse":
-    if st.sidebar.button("Crear cuenta"):
-        try:
-            result = supabase.auth.sign_up({"email": email, "password": password})
-            if getattr(result, "user", None):
-                st.sidebar.success("Cuenta creada. Confirma tu correo si tu proyecto lo requiere.")
-            else:
-                st.sidebar.warning("No fue posible crear la cuenta; revisa la configuración de Supabase Auth.")
-        except Exception as exc:
-            st.sidebar.error(f"Error al registrarse: {exc}")
-else:
-    if st.sidebar.button("Entrar"):
-        try:
-            result = supabase.auth.sign_in_with_password({"email": email, "password": password})
-            if getattr(result, "session", None):
-                st.session_state.session = result.session
-                st.sidebar.success("Sesión iniciada correctamente.")
-            else:
-                st.sidebar.warning("Credenciales inválidas o configuración de Auth incompleta.")
-        except Exception as exc:
-            st.sidebar.error(f"Error al iniciar sesión: {exc}")
+def show_auth_screen() -> None:
+    st.title("🔐 Acceso a la aplicación")
+    st.caption("Primero autentica tu cuenta para ver el dashboard y el análisis.")
 
-if st.session_state.session:
-    st.sidebar.success(f"Usuario autenticado: {email}")
-    if st.sidebar.button("Cerrar sesión"):
+    mode = st.radio("¿Qué deseas hacer?", ["Iniciar sesión", "Registrarse"], horizontal=True)
+    email = st.text_input("Correo", placeholder="alumno@ejemplo.com")
+    password = st.text_input("Contraseña", type="password")
+
+    if mode == "Registrarse":
+        if st.button("Crear cuenta"):
+            try:
+                result = supabase.auth.sign_up({"email": email, "password": password})
+                if getattr(result, "user", None):
+                    st.success("Cuenta creada. Si tu proyecto requiere confirmación, revisa tu correo.")
+                else:
+                    st.warning("No fue posible crear la cuenta; revisa la configuración de Supabase Auth.")
+            except Exception as exc:
+                st.error(f"Error al registrarse: {exc}")
+    else:
+        if st.button("Entrar"):
+            try:
+                result = supabase.auth.sign_in_with_password({"email": email, "password": password})
+                if getattr(result, "session", None):
+                    st.session_state.session = result.session
+                    st.success("Sesión iniciada correctamente.")
+                    st.rerun()
+                else:
+                    st.warning("Credenciales inválidas o configuración de Auth incompleta.")
+            except Exception as exc:
+                st.error(f"Error al iniciar sesión: {exc}")
+
+    st.info("Una vez autenticado, podrás registrar mediciones, ver gráficos y actualizar el análisis.")
+
+
+if st.session_state.session is None:
+    show_auth_screen()
+    st.stop()
+
+st.title("📊 Dashboard de mediciones con Supabase")
+st.caption("Aplicación pública para registrar datos, autenticarse y visualizar métricas actualizadas automáticamente.")
+
+if st.button("Cerrar sesión"):
+    try:
         supabase.auth.sign_out()
-        st.session_state.session = None
-        st.experimental_rerun()
+    except Exception:
+        pass
+    st.session_state.session = None
+    st.session_state.last_refresh = None
+    st.rerun()
 
 st.write("""
 Esta app usa Supabase como backend y puede desplegarse en Streamlit Cloud. También está lista para que un job de Databricks
